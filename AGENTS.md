@@ -34,41 +34,24 @@ pnpm format
 pnpm deploy
 ```
 
-## Important: Always run before committing
+## Before committing
 
-**ALWAYS** run these commands before creating a pull request:
-
-```bash
-pnpm lint
-pnpm check
-```
-
-These ensure code quality and type safety. If any errors occur, fix them before committing.
-
-**ALSO** run these commands **after making any changes** to ensure everything still works:
-
-```bash
-pnpm format  # Auto-fixes formatting issues (includes lint --fix)
-pnpm check   # Validates TypeScript types
-```
-
-**Note**: `pnpm format` internally calls `pnpm lint --fix`, so you don't need to run both. Always run `pnpm format` first, then `pnpm check`.
+Run `pnpm format` (it runs `pnpm lint --fix`), then `pnpm check`, and fix any errors before committing or opening a pull request.
 
 ## Architecture
 
 ### Data Flow
 
-1. **Server-side rendering**: GitHub data is fetched on each request in `src/routes/+page.server.ts`
+1. **Server-side rendering**: GitHub data is fetched through SvelteKit remote functions (`query`) in `src/lib/api.remote.ts`
 2. **Cloudflare Workers deployment**: Site is deployed via `@sveltejs/adapter-cloudflare` with wrangler.jsonc config
 3. **HTTP caching**: Workers Cache (enabled via `cache.enabled` in wrangler.jsonc) caches full responses at the edge for 1 hour based on `cache-control` headers set in `src/hooks.server.ts` — cache hits are served without invoking the Worker
 
 ### Key Components
 
-- **Server-side logic**: `src/routes/+page.server.ts` fetches user info and PRs from GitHub API with caching
 - **GitHub API client**: `src/lib/octokit.server.ts` manages Octokit instance (optional auth token)
-- **Data layer**: `src/lib/index.ts` contains GitHub API logic (getUser, getPRs functions)
+- **Data layer**: `src/lib/api.remote.ts` contains the GitHub API remote functions (`getUser`, `getPRs`, `getCurrentTime`), used by the page components and `src/routes/feed.xml/+server.ts`
 - **Type-safe routes**: Generated in `src/lib/ROUTES.ts` via vite-plugin-kit-routes
-- **Configuration**: Site settings in `vite.config.ts` under `kitRoutes.LINKS`
+- **Configuration**: Site settings (domain, repo, username, `includeYourOwnPRs`, glob-based `hideList`) in `vite.config.ts` under `kitRoutes.LINKS`
 
 ### Styling
 
@@ -78,9 +61,9 @@ pnpm check   # Validates TypeScript types
 
 #### UnoCSS Attributify Mode Guidelines
 
-**IMPORTANT**: When using UnoCSS Attributify mode in Svelte:
+When using UnoCSS Attributify mode in Svelte:
 
-1. **Avoid colon syntax in attribute names**: `dark:bg-gray-800` is NOT valid as an attribute name
+1. **Avoid colon syntax in attribute names**: `dark:bg-gray-800` is not valid as an attribute name
 2. **Use bg attribute syntax**: `bg='gray-100 dark:gray-800'` instead of `bg-gray-100 dark:bg-gray-800`
 3. **Add svelte-ignore comments**: Use `<!-- svelte-ignore element_invalid_self_closing_tag -->` for self-closing div tags
 4. **Examples**:
@@ -96,34 +79,11 @@ pnpm check   # Validates TypeScript types
 
 ### Deployment Platform
 
-**IMPORTANT**: This application runs on Cloudflare Workers, not a traditional Node.js server. This affects:
+This application runs on Cloudflare Workers, not a traditional Node.js server. This affects:
 
 - Available APIs (use Cloudflare Workers APIs, not Node.js APIs)
 - Caching strategy (Workers Cache sits in front of the Worker and caches whole responses via `cache-control` headers — no manual Cache API calls needed)
 - Runtime environment (edge computing, not server)
-
-### Important Configuration
-
-The main configuration is in `vite.config.ts`:
-
-```javascript
-kitRoutes({
-	LINKS: {
-		domain: 'https://pr.ryoppippi.com',
-		repo: 'https://github.com/ryoppippi/pr.ryoppippi.com',
-		username: 'ryoppippi',
-		includeYourOwnPRs: 'true', // 'true' or 'false'
-		hideList: ([
-			'ryoppippi/ryoppippi.com',
-			'ryoppippi/talks',
-			'ryoppippi/cv',
-			'samchon/*',
-			'wrtnlabs/*',
-			'StackOneHQ/*',
-		]).join(','), // Supports glob patterns
-	},
-});
-```
 
 ### Environment Variables
 
